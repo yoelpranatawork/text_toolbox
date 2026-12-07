@@ -20,6 +20,7 @@ def normalize_to_ascii(text: str) -> str:
     ascii_text = normalized.encode("ascii", errors="ignore").decode("ascii")
     return ascii_text
 
+
 def remove_leading_trailing_spaces(text: str) -> str:
     lines = text.splitlines(keepends=True)
     cleaned_lines = []
@@ -64,6 +65,7 @@ def remove_extra_spaces(text: str) -> str:
         cleaned_lines.append(cleaned_content + ending)
     return "".join(cleaned_lines)
 
+
 def remove_blank_lines(text: str) -> str:
     lines = text.splitlines(keepends=True)
     kept_lines = []
@@ -72,6 +74,7 @@ def remove_blank_lines(text: str) -> str:
         if content.strip(" \t"):
             kept_lines.append(line)
     return "".join(kept_lines)
+
 
 def remove_duplicate_lines(text: str) -> str:
     lines = text.splitlines(keepends=True)
@@ -89,6 +92,7 @@ def remove_duplicate_lines(text: str) -> str:
             unique_lines.append(line)
     return "".join(unique_lines)
 
+
 def normalize_line_endings(text: str, style: str = "windows") -> str:
     line_endings = {
         "windows": "\r\n",
@@ -103,6 +107,7 @@ def normalize_line_endings(text: str, style: str = "windows") -> str:
     normalized_text = text.replace("\r\n", "\n").replace("\r", "\n")
     return normalized_text.replace("\n", line_endings[style])
 
+
 def remove_special_characters(text: str) -> str:
     return "".join(
         char
@@ -110,8 +115,41 @@ def remove_special_characters(text: str) -> str:
         if char.isalnum() or char in " \t\r\n"
     )
 
+
 def remove_digits(text: str) -> str:
     return "".join(char for char in text if not char.isdigit())
 
+
 def remove_tabs(text: str) -> str:
     return text.replace("\t", "")
+
+
+def escape_non_ascii(text: str) -> str:
+    result = []
+    for char in text:
+        code = ord(char)
+        if code <= 127:
+            result.append(char)
+        elif code <= 0xFFFF:
+            result.append(f"\\u{code:04x}")
+        else:
+            result.append(f"\\U{code:08x}")
+    return "".join(result)
+
+
+def find_non_ascii(text: str) -> str:
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    findings = []
+    for line_num, line in enumerate(normalized.split("\n"), start=1):
+        for col_num, char in enumerate(line, start=1):
+            code = ord(char)
+            if code > 127:
+                name = unicodedata.name(char, "UNKNOWN")
+                display = f"'{char}'" if char.isprintable() else repr(char)
+                findings.append(
+                    f"Line {line_num}, Col {col_num}: {display} ({name}) -> Dec: {code} | Hex: U+{code:04X}"
+                )
+    if not findings:
+        return "No non-ASCII characters found."
+    header = f"Found {len(findings)} non-ASCII character(s):\n"
+    return header + "\n".join(findings)

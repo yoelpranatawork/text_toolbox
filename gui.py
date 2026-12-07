@@ -8,9 +8,10 @@ import tkinter as tk
 from tkinter import ttk
 
 
-def main():
+def main(version: str = ""):
     root = tk.Tk()
-    root.title("Text Toolbox")
+    title = f"Text Toolbox v{version}" if version else "Text Toolbox"
+    root.title(title)
 
     window_width = 800
     window_height = 600
@@ -57,7 +58,7 @@ def main():
     input_scrollbar.grid(row=0, column=1, sticky="ns")
     input_text.configure(yscrollcommand=input_scrollbar.set)
 
-    # Output area
+    # Output area (read-only, selection and copy enabled)
     output_frame = ttk.LabelFrame(
         main_frame, text="Output", padding=5
     )
@@ -67,7 +68,7 @@ def main():
     output_frame.rowconfigure(0, weight=1)
     output_frame.columnconfigure(0, weight=1)
 
-    output_text = tk.Text(output_frame, wrap="word")
+    output_text = tk.Text(output_frame, wrap="word", state="disabled")
     output_text.grid(row=0, column=0, sticky="nsew")
 
     output_scrollbar = ttk.Scrollbar(
@@ -78,18 +79,44 @@ def main():
     output_scrollbar.grid(row=0, column=1, sticky="ns")
     output_text.configure(yscrollcommand=output_scrollbar.set)
 
-    # Helper function for text conversion (inside main to access widgets & update_stats)
+    # Bind Ctrl+A for both text boxes & focus Output on click for easy Ctrl+C
+    def select_all(widget):
+        widget.tag_add(tk.SEL, "1.0", "end-1c")
+        widget.mark_set(tk.INSERT, "1.0")
+        widget.see(tk.INSERT)
+        widget.focus_set()
+        return "break"
+
+    input_text.bind("<Control-a>", lambda e: select_all(input_text))
+    input_text.bind("<Control-A>", lambda e: select_all(input_text))
+    output_text.bind("<Control-a>", lambda e: select_all(output_text))
+    output_text.bind("<Control-A>", lambda e: select_all(output_text))
+    output_text.bind("<Button-1>", lambda e: output_text.focus_set())
+
+    # Helper functions
+    def count_lines(text: str) -> int:
+        if not text:
+            return 0
+        normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+        return len(normalized.split("\n"))
+
+    def set_output_text(text: str):
+        output_text.configure(state="normal")
+        output_text.delete("1.0", tk.END)
+        output_text.insert("1.0", text)
+        output_text.configure(state="disabled")
+
     def update_stats():
         inp_text = input_text.get("1.0", "end-1c")
         out_text = output_text.get("1.0", "end-1c")
 
         inp_chars = len(inp_text)
         inp_words = len(inp_text.split()) if inp_text.strip() else 0
-        inp_lines = len(inp_text.splitlines()) if inp_text else 0
+        inp_lines = count_lines(inp_text)
 
         out_chars = len(out_text)
         out_words = len(out_text.split()) if out_text.strip() else 0
-        out_lines = len(out_text.splitlines()) if out_text else 0
+        out_lines = count_lines(out_text)
 
         w_chars = max(len(str(inp_chars)), len(str(out_chars)), 1)
         w_words = max(len(str(inp_words)), len(str(out_words)), 1)
@@ -102,24 +129,58 @@ def main():
             f"Output: {out_chars:>{w_chars}} chars | {out_words:>{w_words}} words | {out_lines:>{w_lines}} lines"
         )
 
+    def update_button_states(event=None):
+        input_text.edit_modified(False)
+
+        has_input = bool(
+            input_text.get("1.0", "end-1c").strip()
+        )
+        has_output = bool(
+            output_text.get("1.0", "end-1c")
+        )
+
+        input_state = "normal" if has_input else "disabled"
+        output_state = "normal" if has_output else "disabled"
+
+        for button in input_dependent_buttons:
+            button.configure(state=input_state)
+
+        line_ending_dropdown.configure(
+            state="readonly" if has_input else "disabled"
+        )
+
+        copy_button.configure(state=output_state)
+        replace_button.configure(state=output_state)
+
+        update_stats()
+
     def convert_text(converter):
         text = input_text.get("1.0", "end-1c")
         result = converter(text)
+        set_output_text(result)
+        update_button_states()
 
-        output_text.delete("1.0", tk.END)
-        output_text.insert("1.0", result)
-        update_stats()  # Automatically update stats when output changes!
+    def run_uuid_generator():
+        current_output = output_text.get("1.0", "end-1c")
+        result = developer_tools.generate_uuid_output(current_output)
+        set_output_text(result)
+        output_text.see(tk.END)
+        update_button_states()
 
-    # Case conversion button definitions
+    # Button definitions
     case_button_definitions = [
         ("UPPERCASE", case_tools.to_uppercase),
         ("lowercase", case_tools.to_lowercase),
         ("Title Case", case_tools.to_title_case),
         ("Sentence Case", case_tools.to_sentence_case),
         ("Invert Case", case_tools.invert_case),
+        ("camelCase", case_tools.to_camel_case),
+        ("PascalCase", case_tools.to_pascal_case),
+        ("snake_case", case_tools.to_snake_case),
+        ("kebab-case", case_tools.to_kebab_case),
+        ("CONSTANT_CASE", case_tools.to_constant_case),
     ]
 
-    # Text cleaning button definitions
     cleaning_button_definitions = [
         ("Remove Leading/Trailing Spaces", cleaner_tools.remove_leading_trailing_spaces),
         ("Remove Extra Spaces", cleaner_tools.remove_extra_spaces),
@@ -129,112 +190,96 @@ def main():
         ("Remove Digits", cleaner_tools.remove_digits),
         ("Remove Tabs", cleaner_tools.remove_tabs),
         ("Normalize to ASCII", cleaner_tools.normalize_to_ascii),
+        ("Non-ASCII to Codes", cleaner_tools.escape_non_ascii),
+        ("Find Non-ASCII", cleaner_tools.find_non_ascii),
     ]
 
-    # Developer Tools button definitions (Grouped encode/decode pairs)
+    # (label, function, requires_input)
     developer_button_definitions = [
-        ("Minify Python Code", developer_tools.minify_python_code),
-        ("Base64 Encode", developer_tools.base64_encode),
-        ("Base64 Decode", developer_tools.base64_decode),
-        ("Format JSON", developer_tools.format_json),
-        ("URL Encode", developer_tools.url_encode),
-        ("URL Decode", developer_tools.url_decode),
+        ("Format JSON", developer_tools.format_json, True),
+        ("Minify JSON", developer_tools.minify_json, True),
+        ("Minify Python Code", developer_tools.minify_python_code, True),
+        ("Generate UUID v4", run_uuid_generator, False),
+        ("Base64 Encode", developer_tools.base64_encode, True),
+        ("Base64 Decode", developer_tools.base64_decode, True),
+        ("URL Encode", developer_tools.url_encode, True),
+        ("URL Decode", developer_tools.url_decode, True),
+        ("HTML Escape", developer_tools.html_escape, True),
+        ("HTML Unescape", developer_tools.html_unescape, True),
+        ("SHA-256 Hash", developer_tools.sha256_hash, True),
+        ("MD5 Hash", developer_tools.md5_hash, True),
     ]
 
-    # Button state management
-    def update_button_states(event=None):
-        input_text.edit_modified(False)
+    input_dependent_buttons = []
 
-        has_text = bool(
-            input_text.get("1.0", "end-1c").strip()
-        )
-        state = "normal" if has_text else "disabled"
-
-        for button in case_buttons + cleaning_buttons + developer_buttons:
-            button.configure(state=state)
-
-        line_ending_dropdown.configure(
-            state="readonly" if has_text else "disabled"
-        )
-        update_stats()
-
-    # Case conversion buttons
-    case_frame = ttk.LabelFrame(
-        main_frame, text="Case Conversion", padding=5
-    )
-    case_frame.grid(
+    # Tabbed Tool Panel (Row 1) - all tabs use a uniform 4x3 grid
+    notebook = ttk.Notebook(main_frame)
+    notebook.grid(
         row=1, column=0, columnspan=2,
         sticky="ew", pady=(10, 0)
     )
 
-    case_buttons = []
+    # Tab 1: Case Conversion (4x3 grid: 4, 4, 2)
+    case_tab = ttk.Frame(notebook, padding=8)
+    notebook.add(case_tab, text="Case Conversion")
 
-    for column, (label, converter) in enumerate(
-        case_button_definitions
-    ):
+    for i in range(4):
+        case_tab.columnconfigure(i, weight=1)
+
+    for index, (label, converter) in enumerate(case_button_definitions):
         button = ttk.Button(
-            case_frame,
+            case_tab,
             text=label,
             command=lambda func=converter: convert_text(func),
         )
-        button.grid(row=0, column=column, padx=5, pady=5, sticky="ew")
-        case_frame.columnconfigure(column, weight=1)
-        case_buttons.append(button)
+        row = index // 4
+        column = index % 4
+        button.grid(row=row, column=column, padx=5, pady=5, sticky="ew")
+        input_dependent_buttons.append(button)
 
-    # Text cleaning buttons
-    cleaning_frame = ttk.LabelFrame(
-        main_frame, text="Text Cleaning", padding=5
-    )
-    cleaning_frame.grid(
-        row=2, column=0, columnspan=2,
-        sticky="ew", pady=(10, 0)
-    )
+    # Tab 2: Text Cleaning (4x3 grid)
+    cleaning_tab = ttk.Frame(notebook, padding=8)
+    notebook.add(cleaning_tab, text="Text Cleaning")
 
     for i in range(4):
-        cleaning_frame.columnconfigure(i, weight=1)
+        cleaning_tab.columnconfigure(i, weight=1)
 
-    cleaning_buttons = []
-
-    for index, (label, cleaner) in enumerate(
-        cleaning_button_definitions
-    ):
+    for index, (label, cleaner) in enumerate(cleaning_button_definitions):
         button = ttk.Button(
-            cleaning_frame,
+            cleaning_tab,
             text=label,
             command=lambda func=cleaner: convert_text(func),
         )
-
         row = index // 4
         column = index % 4
+        button.grid(row=row, column=column, padx=5, pady=5, sticky="ew")
+        input_dependent_buttons.append(button)
 
-        button.grid(
-            row=row, column=column, padx=5, pady=5, sticky="ew"
-        )
-        cleaning_buttons.append(button)
-
-    # Line-ending controls
+    # Line-ending controls in Row 2, Columns 2-3
     line_ending_style = tk.StringVar(value="windows")
 
-    ttk.Label(
-        cleaning_frame,
-        text="Line Endings:",
-    ).grid(
-        row=2, column=0, padx=5, pady=5, sticky="e"
+    line_ending_selector_frame = ttk.Frame(cleaning_tab)
+    line_ending_selector_frame.grid(
+        row=2, column=2, padx=5, pady=5, sticky="ew"
     )
+    line_ending_selector_frame.columnconfigure(1, weight=1)
+
+    ttk.Label(
+        line_ending_selector_frame,
+        text="Line Endings:",
+    ).grid(row=0, column=0, padx=(0, 5), sticky="w")
 
     line_ending_dropdown = ttk.Combobox(
-        cleaning_frame,
+        line_ending_selector_frame,
         textvariable=line_ending_style,
         values=("windows", "unix", "mac"),
         state="readonly",
-        width=10,
+        width=8,
     )
-    line_ending_dropdown.grid(
-        row=2, column=1, padx=5, pady=5, sticky="ew"
-    )
+    line_ending_dropdown.grid(row=0, column=1, sticky="ew")
 
     normalize_line_endings_button = ttk.Button(
-        cleaning_frame,
+        cleaning_tab,
         text="Normalize Line Endings",
         command=lambda: convert_text(
             lambda text: cleaner_tools.normalize_line_endings(
@@ -243,45 +288,37 @@ def main():
         ),
     )
     normalize_line_endings_button.grid(
-        row=2, column=2, columnspan=2, padx=5, pady=5, sticky="ew"
+        row=2, column=3, padx=5, pady=5, sticky="ew"
     )
-    cleaning_buttons.append(normalize_line_endings_button)
+    input_dependent_buttons.append(normalize_line_endings_button)
 
-    # Developer Tools frame
-    developer_frame = ttk.LabelFrame(
-        main_frame, text="Developer Tools", padding=5
-    )
-    developer_frame.grid(
-        row=3, column=0, columnspan=2,
-        sticky="ew", pady=(10, 0)
-    )
+    # Tab 3: Developer Tools (4x3 grid)
+    developer_tab = ttk.Frame(notebook, padding=8)
+    notebook.add(developer_tab, text="Developer Tools")
 
-    for i in range(3):
-        developer_frame.columnconfigure(i, weight=1)
+    for i in range(4):
+        developer_tab.columnconfigure(i, weight=1)
 
-    developer_buttons = []
-
-    for index, (label, func) in enumerate(
-        developer_button_definitions
-    ):
+    for index, (label, func, requires_input) in enumerate(developer_button_definitions):
         button = ttk.Button(
-            developer_frame,
+            developer_tab,
             text=label,
-            command=lambda f=func: convert_text(f),
+            command=(
+                (lambda f=func: convert_text(f))
+                if requires_input
+                else func
+            ),
         )
+        row = index // 4
+        column = index % 4
+        button.grid(row=row, column=column, padx=5, pady=5, sticky="ew")
+        if requires_input:
+            input_dependent_buttons.append(button)
 
-        row = index // 3
-        column = index % 3
-
-        button.grid(
-            row=row, column=column, padx=5, pady=5, sticky="ew"
-        )
-        developer_buttons.append(button)
-
-    # Bottom Action & Stats Frame (Row 4)
+    # Bottom Action & Stats Frame (Row 2)
     action_frame = ttk.Frame(main_frame)
     action_frame.grid(
-        row=4, column=0, columnspan=2,
+        row=2, column=0, columnspan=2,
         sticky="ew", pady=(10, 0)
     )
     action_frame.columnconfigure(0, weight=1)
@@ -297,56 +334,52 @@ def main():
     ttk.Label(stats_frame, textvariable=input_stats_var, font=("Consolas", 9)).grid(row=0, column=0, sticky="w")
     ttk.Label(stats_frame, textvariable=output_stats_var, font=("Consolas", 9)).grid(row=1, column=0, sticky="w")
 
-    # Monitor changes in the Input area
-    input_text.bind(
-        "<<Modified>>", update_button_states
-    )
-    input_text.edit_modified(False)
-    update_stats()
+    # Output actions
+    status_var = tk.StringVar(value="")
+    status_after_id = None
 
-    # Output actions & Selection commands
-    def select_input():
-        input_text.tag_add(tk.SEL, "1.0", tk.END)
-        input_text.mark_set(tk.INSERT, "1.0")
-        input_text.see(tk.INSERT)
-        input_text.focus_set()
-
-    def select_output():
-        output_text.tag_add(tk.SEL, "1.0", tk.END)
-        output_text.mark_set(tk.INSERT, "1.0")
-        output_text.see(tk.INSERT)
-        output_text.focus_set()
+    def show_status(message: str):
+        nonlocal status_after_id
+        if status_after_id is not None:
+            root.after_cancel(status_after_id)
+        status_var.set(message)
+        status_after_id = root.after(2000, lambda: status_var.set(""))
 
     def copy_output():
         text = output_text.get("1.0", "end-1c")
         root.clipboard_clear()
         root.clipboard_append(text)
+        show_status("Copied!")
 
     def replace_input():
         text = output_text.get("1.0", "end-1c")
         input_text.delete("1.0", tk.END)
         input_text.insert("1.0", text)
-        update_stats()
+        update_button_states()
 
     def clear_text():
         input_text.delete("1.0", tk.END)
-        output_text.delete("1.0", tk.END)
+        set_output_text("")
         input_text.focus_set()
-        update_stats()
+        update_button_states()
 
-    # Right side: Action Buttons
+    # Right side: Feedback label + Action Buttons
     buttons_subframe = ttk.Frame(action_frame)
     buttons_subframe.grid(row=0, column=1, sticky="e")
 
-    ttk.Button(buttons_subframe, text="Select Input", command=select_input).grid(row=0, column=0, padx=3)
-    ttk.Button(buttons_subframe, text="Select Output", command=select_output).grid(row=0, column=1, padx=3)
-    ttk.Button(buttons_subframe, text="Copy Output", command=copy_output).grid(row=0, column=2, padx=3)
-    ttk.Button(buttons_subframe, text="Replace Input", command=replace_input).grid(row=0, column=3, padx=3)
-    ttk.Button(buttons_subframe, text="Clear", command=clear_text).grid(row=0, column=4, padx=3)
-    ttk.Button(buttons_subframe, text="Exit", command=root.destroy).grid(row=0, column=5, padx=(3, 0))
+    ttk.Label(buttons_subframe, textvariable=status_var, foreground="green").grid(row=0, column=0, padx=(0, 8))
+
+    copy_button = ttk.Button(buttons_subframe, text="Copy Output", command=copy_output)
+    copy_button.grid(row=0, column=1, padx=3)
+
+    replace_button = ttk.Button(buttons_subframe, text="Replace Input", command=replace_input)
+    replace_button.grid(row=0, column=2, padx=3)
+
+    ttk.Button(buttons_subframe, text="Clear", command=clear_text).grid(row=0, column=3, padx=3)
+    ttk.Button(buttons_subframe, text="Exit", command=root.destroy).grid(row=0, column=4, padx=(3, 0))
+
+    # Monitor changes in Input area and initialize button states at startup
+    input_text.bind("<<Modified>>", update_button_states)
+    update_button_states()
 
     root.mainloop()
-
-
-if __name__ == "__main__":
-    main()

@@ -25,3 +25,7 @@ Desktop.ini
 # Temporary and backup files
 *.bak
 *.tmp
+*.zip
+
+# Other files
+*.bat
