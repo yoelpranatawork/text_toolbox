@@ -8,9 +8,14 @@ import tkinter as tk
 from tkinter import ttk
 
 
-def main(version: str = ""):
+def main(
+    app_name: str = "Text Toolbox",
+    version: str = "",
+    author: str = "",
+    copyright_text: str = "",
+):
     root = tk.Tk()
-    title = f"Text Toolbox v{version}" if version else "Text Toolbox"
+    title = f"{app_name} v{version}" if version else app_name
     root.title(title)
 
     window_width = 800
@@ -26,6 +31,89 @@ def main(version: str = ""):
         f"{window_width}x{window_height}+{x}+{y}"
     )
     root.minsize(800, 600)
+
+    # About dialog
+    def show_about_dialog():
+        about_window = tk.Toplevel(root)
+        about_window.withdraw()
+        about_window.title(f"About {app_name}")
+        about_window.resizable(False, False)
+        about_window.transient(root)
+
+        content = ttk.Frame(about_window, padding=20)
+        content.grid(row=0, column=0, sticky="nsew")
+        content.columnconfigure(0, weight=1)
+
+        ttk.Label(
+            content,
+            text=app_name,
+            font=("TkDefaultFont", 12, "bold"),
+        ).grid(row=0, column=0, pady=(0, 2))
+
+        version_text = f"Version {version}" if version else "Version N/A"
+        ttk.Label(content, text=version_text).grid(row=1, column=0, pady=(0, 8))
+
+        ttk.Label(
+            content,
+            text="A lightweight offline desktop utility for text manipulation, cleaning, and developer tasks.",
+            wraplength=320,
+            justify="center",
+        ).grid(row=2, column=0)
+
+        ttk.Separator(content, orient="horizontal").grid(
+            row=3, column=0, sticky="ew", pady=12
+        )
+
+        row_idx = 4
+        if author:
+            ttk.Label(content, text=f"Author: {author}").grid(
+                row=row_idx, column=0, pady=(0, 2)
+            )
+            row_idx += 1
+
+        if copyright_text:
+            ttk.Label(content, text=copyright_text).grid(
+                row=row_idx, column=0, pady=(0, 2)
+            )
+            row_idx += 1
+
+        ttk.Label(
+            content,
+            text=f"License: {app_name} Custom Free Distribution License",
+        ).grid(row=row_idx, column=0, pady=(4, 0))
+        row_idx += 1
+
+        ok_button = ttk.Button(
+            content,
+            text="OK",
+            width=10,
+            command=about_window.destroy,
+        )
+        ok_button.grid(row=row_idx, column=0, pady=(14, 0))
+
+        about_window.bind("<Return>", lambda e: about_window.destroy())
+        about_window.bind("<Escape>", lambda e: about_window.destroy())
+
+        about_window.update_idletasks()
+        dialog_w = about_window.winfo_reqwidth()
+        dialog_h = about_window.winfo_reqheight()
+        pos_x = root.winfo_rootx() + (root.winfo_width() - dialog_w) // 2
+        pos_y = root.winfo_rooty() + (root.winfo_height() - dialog_h) // 2
+        about_window.geometry(f"+{pos_x}+{pos_y}")
+
+        about_window.deiconify()
+        about_window.grab_set()
+        ok_button.focus_set()
+
+    # Menu bar
+    menu_bar = tk.Menu(root)
+    help_menu = tk.Menu(menu_bar, tearoff=0)
+    help_menu.add_command(
+        label=f"About {app_name}",
+        command=show_about_dialog,
+    )
+    menu_bar.add_cascade(label="Help", menu=help_menu)
+    root.configure(menu=menu_bar)
 
     # Main layout
     root.columnconfigure(0, weight=1)
@@ -47,16 +135,27 @@ def main(version: str = ""):
     input_frame.rowconfigure(0, weight=1)
     input_frame.columnconfigure(0, weight=1)
 
-    input_text = tk.Text(input_frame, wrap="word")
+    input_text = tk.Text(input_frame, wrap="none")
     input_text.grid(row=0, column=0, sticky="nsew")
 
-    input_scrollbar = ttk.Scrollbar(
+    input_vscrollbar = ttk.Scrollbar(
         input_frame,
         orient="vertical",
         command=input_text.yview,
     )
-    input_scrollbar.grid(row=0, column=1, sticky="ns")
-    input_text.configure(yscrollcommand=input_scrollbar.set)
+    input_vscrollbar.grid(row=0, column=1, sticky="ns")
+
+    input_hscrollbar = ttk.Scrollbar(
+        input_frame,
+        orient="horizontal",
+        command=input_text.xview,
+    )
+    input_hscrollbar.grid(row=1, column=0, sticky="ew")
+
+    input_text.configure(
+        yscrollcommand=input_vscrollbar.set,
+        xscrollcommand=input_hscrollbar.set,
+    )
 
     # Output area (read-only, selection and copy enabled)
     output_frame = ttk.LabelFrame(
@@ -68,30 +167,27 @@ def main(version: str = ""):
     output_frame.rowconfigure(0, weight=1)
     output_frame.columnconfigure(0, weight=1)
 
-    output_text = tk.Text(output_frame, wrap="word", state="disabled")
+    output_text = tk.Text(output_frame, wrap="none", state="disabled")
     output_text.grid(row=0, column=0, sticky="nsew")
 
-    output_scrollbar = ttk.Scrollbar(
+    output_vscrollbar = ttk.Scrollbar(
         output_frame,
         orient="vertical",
         command=output_text.yview,
     )
-    output_scrollbar.grid(row=0, column=1, sticky="ns")
-    output_text.configure(yscrollcommand=output_scrollbar.set)
+    output_vscrollbar.grid(row=0, column=1, sticky="ns")
 
-    # Bind Ctrl+A for both text boxes & focus Output on click for easy Ctrl+C
-    def select_all(widget):
-        widget.tag_add(tk.SEL, "1.0", "end-1c")
-        widget.mark_set(tk.INSERT, "1.0")
-        widget.see(tk.INSERT)
-        widget.focus_set()
-        return "break"
+    output_hscrollbar = ttk.Scrollbar(
+        output_frame,
+        orient="horizontal",
+        command=output_text.xview,
+    )
+    output_hscrollbar.grid(row=1, column=0, sticky="ew")
 
-    input_text.bind("<Control-a>", lambda e: select_all(input_text))
-    input_text.bind("<Control-A>", lambda e: select_all(input_text))
-    output_text.bind("<Control-a>", lambda e: select_all(output_text))
-    output_text.bind("<Control-A>", lambda e: select_all(output_text))
-    output_text.bind("<Button-1>", lambda e: output_text.focus_set())
+    output_text.configure(
+        yscrollcommand=output_vscrollbar.set,
+        xscrollcommand=output_hscrollbar.set,
+    )
 
     # Helper functions
     def count_lines(text: str) -> int:
@@ -100,19 +196,29 @@ def main(version: str = ""):
         normalized = text.replace("\r\n", "\n").replace("\r", "\n")
         return len(normalized.split("\n"))
 
+    def get_cursor_position(widget) -> tuple:
+        line_str, col_str = widget.index(tk.INSERT).split(".")
+        return int(line_str), int(col_str) + 1
+
     def set_output_text(text: str):
         output_text.configure(state="normal")
         output_text.delete("1.0", tk.END)
         output_text.insert("1.0", text)
         output_text.configure(state="disabled")
 
+    stats_update_scheduled = False
+
     def update_stats():
+        nonlocal stats_update_scheduled
+        stats_update_scheduled = False
+
         inp_text = input_text.get("1.0", "end-1c")
         out_text = output_text.get("1.0", "end-1c")
 
         inp_chars = len(inp_text)
         inp_words = len(inp_text.split()) if inp_text.strip() else 0
         inp_lines = count_lines(inp_text)
+        inp_ln, inp_col = get_cursor_position(input_text)
 
         out_chars = len(out_text)
         out_words = len(out_text.split()) if out_text.strip() else 0
@@ -123,11 +229,37 @@ def main(version: str = ""):
         w_lines = max(len(str(inp_lines)), len(str(out_lines)), 1)
 
         input_stats_var.set(
-            f" Input: {inp_chars:>{w_chars}} chars | {inp_words:>{w_words}} words | {inp_lines:>{w_lines}} lines"
+            f" Input: {inp_chars:>{w_chars}} chars | {inp_words:>{w_words}} words | {inp_lines:>{w_lines}} lines | Ln {inp_ln}, Col {inp_col}"
         )
         output_stats_var.set(
             f"Output: {out_chars:>{w_chars}} chars | {out_words:>{w_words}} words | {out_lines:>{w_lines}} lines"
         )
+
+    def schedule_stats_update(event=None):
+        nonlocal stats_update_scheduled
+        if not stats_update_scheduled:
+            stats_update_scheduled = True
+            root.after_idle(update_stats)
+
+    # Bind Ctrl+A for both text boxes & focus Output on click for easy Ctrl+C
+    def select_all(widget):
+        widget.tag_add(tk.SEL, "1.0", "end-1c")
+        widget.mark_set(tk.INSERT, "1.0")
+        widget.see(tk.INSERT)
+        widget.focus_set()
+        if widget is input_text:
+            schedule_stats_update()
+        return "break"
+
+    input_text.bind("<Control-a>", lambda e: select_all(input_text))
+    input_text.bind("<Control-A>", lambda e: select_all(input_text))
+    input_text.bind("<KeyPress>", schedule_stats_update)
+    input_text.bind("<Button-1>", schedule_stats_update)
+    input_text.bind("<ButtonRelease-1>", schedule_stats_update)
+
+    output_text.bind("<Control-a>", lambda e: select_all(output_text))
+    output_text.bind("<Control-A>", lambda e: select_all(output_text))
+    output_text.bind("<Button-1>", lambda e: output_text.focus_set())
 
     def update_button_states(event=None):
         input_text.edit_modified(False)
@@ -328,15 +460,16 @@ def main(version: str = ""):
     stats_frame = ttk.Frame(action_frame)
     stats_frame.grid(row=0, column=0, sticky="w")
 
-    input_stats_var = tk.StringVar(value=" Input: 0 chars | 0 words | 0 lines")
+    input_stats_var = tk.StringVar(value=" Input: 0 chars | 0 words | 0 lines | Ln 1, Col 1")
     output_stats_var = tk.StringVar(value="Output: 0 chars | 0 words | 0 lines")
 
     ttk.Label(stats_frame, textvariable=input_stats_var, font=("Consolas", 9)).grid(row=0, column=0, sticky="w")
     ttk.Label(stats_frame, textvariable=output_stats_var, font=("Consolas", 9)).grid(row=1, column=0, sticky="w")
 
-    # Output actions
+    # Output actions & Word Wrap toggle
     status_var = tk.StringVar(value="")
     status_after_id = None
+    word_wrap_var = tk.BooleanVar(value=False)
 
     def show_status(message: str):
         nonlocal status_after_id
@@ -344,6 +477,18 @@ def main(version: str = ""):
             root.after_cancel(status_after_id)
         status_var.set(message)
         status_after_id = root.after(2000, lambda: status_var.set(""))
+
+    def toggle_word_wrap():
+        if word_wrap_var.get():
+            input_text.configure(wrap="word")
+            output_text.configure(wrap="word")
+            input_hscrollbar.grid_remove()
+            output_hscrollbar.grid_remove()
+        else:
+            input_text.configure(wrap="none")
+            output_text.configure(wrap="none")
+            input_hscrollbar.grid()
+            output_hscrollbar.grid()
 
     def copy_output():
         text = output_text.get("1.0", "end-1c")
@@ -363,20 +508,29 @@ def main(version: str = ""):
         input_text.focus_set()
         update_button_states()
 
-    # Right side: Feedback label + Action Buttons
+    # Right side: Row 0 (Status + Word Wrap) & Row 1 (Action Buttons)
     buttons_subframe = ttk.Frame(action_frame)
     buttons_subframe.grid(row=0, column=1, sticky="e")
 
-    ttk.Label(buttons_subframe, textvariable=status_var, foreground="green").grid(row=0, column=0, padx=(0, 8))
+    ttk.Label(buttons_subframe, textvariable=status_var, foreground="green").grid(
+        row=0, column=0, padx=3, pady=(0, 3)
+    )
+    word_wrap_checkbox = ttk.Checkbutton(
+        buttons_subframe,
+        text="Word Wrap",
+        variable=word_wrap_var,
+        command=toggle_word_wrap,
+    )
+    word_wrap_checkbox.grid(row=0, column=1, columnspan=3, sticky="e", pady=(0, 3))
 
     copy_button = ttk.Button(buttons_subframe, text="Copy Output", command=copy_output)
-    copy_button.grid(row=0, column=1, padx=3)
+    copy_button.grid(row=1, column=0, padx=3)
 
     replace_button = ttk.Button(buttons_subframe, text="Replace Input", command=replace_input)
-    replace_button.grid(row=0, column=2, padx=3)
+    replace_button.grid(row=1, column=1, padx=3)
 
-    ttk.Button(buttons_subframe, text="Clear", command=clear_text).grid(row=0, column=3, padx=3)
-    ttk.Button(buttons_subframe, text="Exit", command=root.destroy).grid(row=0, column=4, padx=(3, 0))
+    ttk.Button(buttons_subframe, text="Clear", command=clear_text).grid(row=1, column=2, padx=3)
+    ttk.Button(buttons_subframe, text="Exit", command=root.destroy).grid(row=1, column=3, padx=(3, 0))
 
     # Monitor changes in Input area and initialize button states at startup
     input_text.bind("<<Modified>>", update_button_states)

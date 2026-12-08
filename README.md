@@ -54,23 +54,25 @@ Quick utilities for formatting, encoding, escaping, hashing, and ID generation:
 
 - Organized 3-tab layout (`Case Conversion`, `Text Cleaning`, `Developer Tools`) designed to fit cleanly at `800x600` and larger resolutions.
 - Side-by-side **Input** and read-only **Output** text areas (with selection and copying enabled).
-- Live character, word, and line counters for both Input and Output.
+- Live character, word, and line counters for both Input and Output, plus live cursor position (`Ln`, `Col`) for Input.
+- **Word Wrap** toggle (off by default, with horizontal scrollbars shown when disabled).
 - `Ctrl+A` keyboard shortcut to select all text in Input or Output.
 - Action bar with **Copy Output** (with `"Copied!"` confirmation), **Replace Input**, **Clear**, and **Exit**.
+- **Help → About Text Toolbox** menu dialog displaying version, author, copyright, and license details.
 - Automatic button state management based on Input and Output content.
 
 ## Getting Started
 
 ### 1. Download and Extract Text Toolbox
 
-Download the release archive (`texttoolbox-v1.1.0.zip`) from the [Text Toolbox v1.1.0 release](https://github.com/yoelpranatawork/text_toolbox/releases/tag/v1.1.0) and extract it.
+Download the release archive (`texttoolbox-v1.1.1.zip`) from the [Text Toolbox v1.1.1 release](https://github.com/yoelpranatawork/text_toolbox/releases/tag/v1.1.1) and extract it.
 
-> Note: The v1.1.0 release will be available after it has been published.
+> Note: The v1.1.1 release will be available after it has been published.
 
-The extracted `texttoolbox-v1.1.0` folder contains:
+The extracted `texttoolbox-v1.1.1` folder contains:
 
 ```text
-texttoolbox-v1.1.0/
+texttoolbox-v1.1.1/
  texttoolbox.exe
  README.md
  LICENSE
@@ -142,7 +144,7 @@ Users are solely responsible for how they use this application and for any outpu
 
 ## Version
 
-Current application version: **1.1.0**
+Current application version: **1.1.1**
 
 ## License
 
